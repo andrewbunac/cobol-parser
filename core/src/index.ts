@@ -29,6 +29,21 @@ export {
   type InsertPosition,
 } from './copybook-model';
 export {
+  expandLayout,
+  layoutToCsv,
+  occurrenceLabel,
+  type ExpandedField,
+  type OccurrenceRef,
+} from './export';
+export {
+  compareCopybooks,
+  type CompareOptions,
+  type CompareFieldInfo,
+  type ComparisonResult,
+  type DiffEntry,
+  type DiffKind,
+} from './compare';
+export {
   migrateRecord,
   migrateBuffer,
   findNewFields,

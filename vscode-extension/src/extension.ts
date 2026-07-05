@@ -5,6 +5,7 @@ import { FieldsTreeProvider } from './fieldsTreeProvider';
 import { LayoutPanel } from './layoutPanel';
 import { DataEditorPanel } from './dataEditorPanel';
 import { CopybookEditorPanel } from './copybookEditorPanel';
+import { MigrateDataPanel } from './migrateDataPanel';
 
 export function activate(context: vscode.ExtensionContext): void {
   const treeProvider = new FieldsTreeProvider();
@@ -38,6 +39,12 @@ export function activate(context: vscode.ExtensionContext): void {
       const doc = await pickCopybookDocument();
       if (!doc) return;
       CopybookEditorPanel.open(doc);
+    }),
+
+    // Feature 5: migrate data between two copybook files. From a context menu the
+    // clicked copybook becomes FROM; from the palette both are picked via dialogs.
+    vscode.commands.registerCommand('cobolCopybook.migrateData', async (uri?: vscode.Uri) => {
+      await MigrateDataPanel.open(uri);
     }),
 
     // Keep the fields tree in sync with the active copybook.

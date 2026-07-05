@@ -32,7 +32,7 @@ npm test           # core Vitest suite (npm test -w @cobol-parser/core)
 - The extension is bundled with `node vscode-extension/esbuild.js`; esbuild does **not**
   typecheck — run `tsc -p vscode-extension/tsconfig.json --noEmit` to check types.
 - Run the extension with **F5** ("Run Extension" launch config).
-- All three **COBOL:** commands are contributed to the editor & Explorer right-click menus
+- All four **COBOL:** commands are contributed to the editor & Explorer right-click menus
   (plus the Command Palette). Menu contributions live in `vscode-extension/package.json`;
   changing them requires restarting the F5 host (or repackaging the `.vsix`).
 - After rebuilding the CLI, the `cobol` command automatically picks up changes (symlink points to rebuilt output).
@@ -49,7 +49,7 @@ npm test           # core Vitest suite (npm test -w @cobol-parser/core)
 
 ## Test oracle
 
-`sampledata/sample.cbl` + `sampledata/sampledata.dat` are the fixtures. The hand-verified
+`sampledata/SAMPLE/sample.cbl` + `sampledata/SAMPLE/sampledata.dat` are the fixtures. The hand-verified
 layout (record length **279**, e.g. `CUSTOMER-ID` = 1–8, each `GACCOUNTS` occurrence = 77 bytes,
 `REDEFINES` starts at 116, `FILLER` = 270–279) is asserted in `core/src/layout.test.ts`.
 Note: the `.dat` is hand-typed and not rigorously padded past the first record's leading fields.

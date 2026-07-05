@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { parseCopybook } from './parser';
 import { computeLayout, type LayoutField } from './layout';
 
-const sample = readFileSync(join(__dirname, '../../sampledata/sample.cbl'), 'utf8');
+const sample = readFileSync(join(__dirname, '../../sampledata/SAMPLE/sample.cbl'), 'utf8');
 
 function fieldMap(): Map<string, LayoutField> {
   const [root] = parseCopybook(sample);

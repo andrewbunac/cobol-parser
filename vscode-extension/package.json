@@ -43,6 +43,11 @@
         "command": "cobolCopybook.editCopybook",
         "title": "COBOL: Edit Copybook Layout",
         "category": "COBOL"
+      },
+      {
+        "command": "cobolCopybook.migrateData",
+        "title": "COBOL: Migrate Data",
+        "category": "COBOL"
       }
     ],
     "menus": {
@@ -68,6 +73,11 @@
           "command": "cobolCopybook.editCopybook",
           "when": "resourceExtname == .cbl || resourceExtname == .cpy || resourceExtname == .cpb || resourceExtname == .cob",
           "group": "cobol@3"
+        },
+        {
+          "command": "cobolCopybook.migrateData",
+          "when": "resourceExtname == .cbl || resourceExtname == .cpy || resourceExtname == .cpb || resourceExtname == .cob",
+          "group": "cobol@4"
         }
       ],
       "explorer/context": [
@@ -85,6 +95,11 @@
           "command": "cobolCopybook.editCopybook",
           "when": "resourceExtname == .cbl || resourceExtname == .cpy || resourceExtname == .cpb || resourceExtname == .cob",
           "group": "cobol@3"
+        },
+        {
+          "command": "cobolCopybook.migrateData",
+          "when": "resourceExtname == .cbl || resourceExtname == .cpy || resourceExtname == .cpb || resourceExtname == .cob",
+          "group": "cobol@4"
         }
       ]
     },

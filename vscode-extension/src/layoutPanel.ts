@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import * as path from 'node:path';
+import { expandLayout, layoutToCsv, occurrenceLabel } from '@cobol-parser/core';
 import { parseText, type ParsedCopybook } from './copybookService';
 import { BASE_CSS, getNonce } from './webviewCommon';
 
@@ -37,12 +39,35 @@ export class LayoutPanel {
             selection: new vscode.Range(msg.line, 0, msg.line, 0),
             viewColumn: vscode.ViewColumn.One,
           });
+        } else if (msg.type === 'exportCsv') {
+          void this.exportCsv();
         }
       },
       null,
       this.disposables,
     );
     this.update(document);
+  }
+
+  /** Write the per-occurrence layout as CSV — the file Excel formulas parse
+   *  fixed-width records with (start/end are absolute for EVERY occurrence). */
+  private async exportCsv(): Promise<void> {
+    let csv: string;
+    try {
+      const parsed = parseText(this.document.getText());
+      csv = layoutToCsv(expandLayout(parsed.roots[0]));
+    } catch (e) {
+      vscode.window.showErrorMessage(`Copybook parse error: ${e instanceof Error ? e.message : e}`);
+      return;
+    }
+    const src = path.parse(this.document.uri.fsPath);
+    const target = await vscode.window.showSaveDialog({
+      defaultUri: vscode.Uri.file(path.join(src.dir, `${src.name}-layout.csv`)),
+      filters: { CSV: ['csv'] },
+    });
+    if (!target) return;
+    await vscode.workspace.fs.writeFile(target, Buffer.from(csv, 'utf8'));
+    vscode.window.showInformationMessage(`Layout CSV saved: ${path.basename(target.fsPath)}`);
   }
 
   private update(document: vscode.TextDocument): void {
@@ -74,7 +99,21 @@ export class LayoutPanel {
       isGroup: f.isGroup,
       line: f.node.sourceLine ?? -1,
     }));
-    const data = JSON.stringify({ rows, recordLength: parsed.layout.recordLength });
+    const expandedRows = expandLayout(parsed.roots[0]).map((r) => ({
+      name: r.name,
+      indent: r.depth,
+      level: r.level,
+      start: r.start,
+      end: r.end,
+      length: r.length,
+      pic: r.pic ?? '',
+      usage: r.usage,
+      occurrence: occurrenceLabel(r.occurrence),
+      redefines: r.redefines ?? '',
+      isGroup: r.isGroup,
+      line: r.sourceLine ?? -1,
+    }));
+    const data = JSON.stringify({ rows, expandedRows, recordLength: parsed.layout.recordLength });
 
     return /* html */ `<!DOCTYPE html>
 <html><head><meta charset="utf-8" />
@@ -90,14 +129,15 @@ export class LayoutPanel {
   <div class="muted" id="summary"></div>
   <div class="toolbar">
     <input class="search" id="search" placeholder="Filter fields…" />
+    <label style="display:flex;align-items:center;gap:4px;white-space:nowrap">
+      <input type="checkbox" id="expand" /> Expand OCCURS
+    </label>
+    <button class="secondary" id="export-csv" title="Per-occurrence rows with absolute start/end — ready for Excel MID() formulas">Download CSV…</button>
     <span class="muted" id="count"></span>
   </div>
   <div class="scroll">
   <table>
-    <thead><tr>
-      <th>Field</th><th>Lvl</th><th>Start</th><th>End</th><th>Len</th>
-      <th>PIC</th><th>Usage</th><th>Occurs</th><th>Redefines</th>
-    </tr></thead>
+    <thead><tr id="head"></tr></thead>
     <tbody id="rows"></tbody>
   </table>
   </div>
@@ -108,11 +148,16 @@ export class LayoutPanel {
       DATA.rows.length + ' fields · record length ' + DATA.recordLength + ' bytes';
 
     function draw(filter) {
+      const expanded = document.getElementById('expand').checked;
+      const rows = expanded ? DATA.expandedRows : DATA.rows;
+      document.getElementById('head').innerHTML =
+        '<th>Field</th><th>Lvl</th><th>Start</th><th>End</th><th>Len</th><th>PIC</th><th>Usage</th>' +
+        (expanded ? '<th>Occurrence</th>' : '<th>Occurs</th>') + '<th>Redefines</th>';
       const tbody = document.getElementById('rows');
       tbody.innerHTML = '';
       const f = (filter || '').toLowerCase();
       let shown = 0;
-      for (const r of DATA.rows) {
+      for (const r of rows) {
         if (f && !r.name.toLowerCase().includes(f) && !String(r.pic).toLowerCase().includes(f)) continue;
         shown++;
         const tr = document.createElement('tr');
@@ -127,7 +172,9 @@ export class LayoutPanel {
           '<td class="num">' + r.length + '</td>' +
           '<td class="mono">' + escapeHtml(r.pic) + '</td>' +
           '<td>' + escapeHtml(r.usage) + '</td>' +
-          '<td class="num">' + r.occurs + '</td>' +
+          (expanded
+            ? '<td>' + escapeHtml(r.occurrence) + '</td>'
+            : '<td class="num">' + r.occurs + '</td>') +
           '<td>' + escapeHtml(r.redefines) + '</td>';
         tbody.appendChild(tr);
       }
@@ -135,6 +182,10 @@ export class LayoutPanel {
     }
     function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
     document.getElementById('search').addEventListener('input', e => draw(e.target.value));
+    document.getElementById('expand').addEventListener('change', () =>
+      draw(document.getElementById('search').value));
+    document.getElementById('export-csv').addEventListener('click', () =>
+      vscode.postMessage({ type: 'exportCsv' }));
     draw('');
   </script>
 </body></html>`;

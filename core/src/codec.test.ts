@@ -100,8 +100,8 @@ describe('record round-trip on sample.cpb', () => {
 
 describe('decode of real sampledata.dat (leading fields)', () => {
   it('reads CUSTOMER-ID and CUSTOMER-NAME from the first record', () => {
-    const cb = readFileSync(join(__dirname, '../../sampledata/sample.cbl'), 'utf8');
-    const data = readFileSync(join(__dirname, '../../sampledata/sampledata.dat'));
+    const cb = readFileSync(join(__dirname, '../../sampledata/SAMPLE/sample.cbl'), 'utf8');
+    const data = readFileSync(join(__dirname, '../../sampledata/SAMPLE/sampledata.dat'));
     const [root] = parseCopybook(cb);
     const layout = computeLayout(root);
     const rec = decodeRecord(root, data.subarray(0, layout.recordLength)) as Record<string, any>;

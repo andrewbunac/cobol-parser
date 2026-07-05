@@ -37,29 +37,42 @@ npm test           # runs the core test suite (layout oracle + codec round-trips
 
 ```bash
 # Feature 1 — field byte positions
-cobol layout sampledata/sample.cbl
-cobol layout sampledata/sample.cbl --json
+cobol layout sampledata/SAMPLE/sample.cbl
+cobol layout sampledata/SAMPLE/sample.cbl --json
+cobol layout sampledata/SAMPLE/sample.cbl --csv > layout.csv   # every OCCURS occurrence
+#   expanded with absolute Start/End — ready for Excel =MID(record, Start, Length) parsing
 
 # Feature 2 — decode a data file to JSON
-cobol read sampledata/sample.cbl sampledata/sampledata.dat --record 1
+cobol read sampledata/SAMPLE/sample.cbl sampledata/SAMPLE/sampledata.dat --record 1
 
 # Feature 3 — generate a sample record, or write edited JSON back to fixed-width
-cobol gen  sampledata/sample.cbl -o out.dat --random
-cobol write sampledata/sample.cbl values.json -o out.dat
+cobol gen  sampledata/SAMPLE/sample.cbl -o out.dat --random
+cobol write sampledata/SAMPLE/sample.cbl values.json -o out.dat
 
 # Feature 4 — apply structural edits and re-emit the copybook
-cobol emit sampledata/sample.cbl --edits edits.json --seq
+cobol emit sampledata/SAMPLE/sample.cbl --edits edits.json --seq
 
 # Feature 5 — migrate fixed-width data files to an edited copybook layout
-cobol migrate sampledata/sample.cbl sampledata/sampledata.dat --edits edits.json --defaults defaults.json -o out/
+cobol migrate sampledata/SAMPLE/sample.cbl sampledata/SAMPLE/sampledata.dat --edits edits.json --defaults defaults.json -o out/
+
+# Feature 6 — compare two copybook files and migrate data between them
+cobol diff sampledata/SAMPLE/sample.cbl sampledata/SAMPLE2/sample.cbl
+cobol migrate sampledata/SAMPLE/sample.cbl sampledata/SAMPLE/sampledata.dat \
+  --to sampledata/SAMPLE2/sample.cbl --map map.json --defaults defaults.json -o out/
 ```
+
+`cobol diff` classifies every field as unchanged / changed / added / removed, flags
+changes that risk data loss, and suggests likely renames (`rename of X?`). Confirm the
+renames you agree with in a JSON map file (`{ "NEW-NAME": "OLD-NAME" }`) and pass it to
+`cobol migrate --to` — a mapped field's values are carried instead of being dropped and
+re-defaulted.
 
 `cobol migrate` decodes each data file against the **original** copybook, carries values
 across renames/inserts/deletes/retypes (matching `emit`'s edits format — a rename is
 tracked, not treated as delete+insert), and writes a migrated copy per input file
 (`name.migrated.ext` next to the original unless `-o` says otherwise). Truncation
 warnings are printed per record when a carried value doesn't fit its new PIC. See
-`sampledata/sample.cbl` for a worked example of before/after copybooks.
+`sampledata/SAMPLE/sample.cbl` for a worked example of before/after copybooks.
 
 (After rebuilding with `npm run build`, the `cobol` command automatically picks up changes.)
 
@@ -69,7 +82,7 @@ warnings are printed per record when a carried value doesn't fit its new PIC. Se
 
 Open the `vscode-extension` folder and press **F5** ("Run Extension"). In the launched
 window, open a copybook (`.cbl`/`.cpy`/`.cpb`/`.cob`) and use the **COBOL:** commands —
-all three are available from the editor right-click menu, the Explorer right-click menu,
+all four are available from the editor right-click menu, the Explorer right-click menu,
 and the Command Palette (Cmd+Shift+P → type "COBOL"):
 
 - **Show Copybook Layout** — searchable field/position table; click a row to jump to source.
@@ -80,6 +93,11 @@ and the Command Palette (Cmd+Shift+P → type "COBOL"):
   Also lets you **attach existing fixed-width data files** and preview them migrated
   against your live edits, then save migrated copies — so restructuring a copybook with
   thousands of fields doesn't leave your test data behind.
+- **Migrate Data** — pick a FROM and a TO copybook (two existing files), review the
+  field-by-field comparison, accept suggested rename mappings (or map fields manually),
+  type values for added fields, attach data files, check the before/after preview, and
+  approve to write `.migrated` copies. Offers a JSON migration report as an audit trail.
+  `sampledata/SAMPLE/sample.cbl` → `sampledata/SAMPLE2/sample.cbl` is a ready-made demo pair.
 
 Hovering a field in a copybook shows its position/length/type, and the Explorer gains a
 **Copybook Fields** tree.

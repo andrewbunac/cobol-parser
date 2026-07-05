@@ -9,9 +9,13 @@ import {
   encodeRecord,
   splitRecords,
   generateSample,
+  expandLayout,
+  layoutToCsv,
   migrateBuffer,
   findNewFields,
+  compareCopybooks,
   CopybookModel,
+  type CobolNode,
   type LayoutField,
 } from '@cobol-parser/core';
 
@@ -65,9 +69,13 @@ program
   .description('Show the byte position of every field in a copybook')
   .argument('<copybook>', 'path to the copybook')
   .option('--json', 'output as JSON')
-  .action((copybook: string, opts: { json?: boolean }) => {
-    const { layout } = firstRecord(copybook);
-    if (opts.json) {
+  .option('--csv', 'output as CSV with every OCCURS occurrence expanded (absolute start/end per copy)')
+  .action((copybook: string, opts: { json?: boolean; csv?: boolean }) => {
+    if (opts.json && opts.csv) throw new Error('Use either --json or --csv, not both');
+    const { root, layout } = firstRecord(copybook);
+    if (opts.csv) {
+      process.stdout.write(layoutToCsv(expandLayout(root)));
+    } else if (opts.json) {
       console.log(
         JSON.stringify(
           {
@@ -163,29 +171,117 @@ program
     process.stdout.write(model.toText({ sequenceNumbers: opts.seq }));
   });
 
+/** Read a JSON { "NEW-NAME": "OLD-NAME" } mapping file into a renames Map. */
+function readMapFile(mapPath: string): Map<string, string> {
+  const obj = JSON.parse(readFileSync(mapPath, 'utf8')) as Record<string, string>;
+  return new Map(Object.entries(obj));
+}
+
+program
+  .command('diff')
+  .description('Compare two copybooks field-by-field and suggest rename mappings')
+  .argument('<old-copybook>', 'the copybook the existing data matches')
+  .argument('<new-copybook>', 'the new layout')
+  .option('--map <file>', 'JSON object of confirmed renames: { "NEW-NAME": "OLD-NAME" }')
+  .option('--json', 'output as JSON')
+  .action((oldPath: string, newPath: string, opts: { map?: string; json?: boolean }) => {
+    const { root: oldRoot } = firstRecord(oldPath);
+    const { root: newRoot } = firstRecord(newPath);
+    const renames = opts.map ? readMapFile(opts.map) : undefined;
+    const result = compareCopybooks(oldRoot, newRoot, { renames });
+
+    if (opts.json) {
+      console.log(
+        JSON.stringify(
+          {
+            oldRecordLength: result.oldRecordLength,
+            newRecordLength: result.newRecordLength,
+            counts: result.counts,
+            fields: result.entries.map((e) => ({
+              kind: e.kind,
+              name: e.name,
+              oldName: e.old?.name,
+              oldPic: e.old?.pic,
+              newPic: e.new?.pic,
+              changes: e.changes,
+              truncationRisk: e.truncationRisk,
+              suggestedOldName: e.suggestedOldName,
+            })),
+          },
+          null,
+          2,
+        ),
+      );
+      return;
+    }
+
+    const rows = result.entries.map((e) => [
+      e.kind,
+      e.kind === 'mapped' ? `${e.old!.name} -> ${e.name}` : e.name,
+      (e.new?.pic || e.old?.pic) ?? '',
+      [
+        ...e.changes,
+        e.truncationRisk ? 'DATA LOSS RISK' : '',
+        e.suggestedOldName ? `rename of ${e.suggestedOldName}?` : '',
+      ]
+        .filter(Boolean)
+        .join('; '),
+    ]);
+    const headers = ['Status', 'Field', 'PIC', 'Notes'];
+    const widths = headers.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
+    const fmt = (cols: string[]) => cols.map((c, i) => c.padEnd(widths[i])).join('  ');
+    console.log(fmt(headers));
+    console.log(widths.map((w) => '-'.repeat(w)).join('  '));
+    for (const r of rows) console.log(fmt(r));
+    const c = result.counts;
+    console.log(
+      `\n${c.unchanged} unchanged, ${c.changed} changed, ${c.added} added, ${c.removed} removed, ${c.mapped} mapped`,
+    );
+    console.log(`Record length: ${result.oldRecordLength} -> ${result.newRecordLength} bytes`);
+  });
+
 program
   .command('migrate')
-  .description('Migrate fixed-width data files to an edited copybook layout')
+  .description('Migrate fixed-width data files to a new copybook layout')
   .argument('<copybook>', 'path to the ORIGINAL copybook (matches the data files)')
   .argument('<datafiles...>', 'one or more fixed-width data files')
-  .requiredOption('--edits <file>', 'JSON edit ops (same format as `cobol emit --edits`)')
+  .option('--edits <file>', 'JSON edit ops (same format as `cobol emit --edits`)')
+  .option('--to <copybook>', 'path to the NEW copybook (alternative to --edits)')
+  .option('--map <file>', 'with --to: JSON object of confirmed renames { "NEW-NAME": "OLD-NAME" }')
   .option('--defaults <file>', 'JSON object: { "NEW-FIELD": "value", ... }')
   .option('-o, --out <path>', 'output file (single input) or existing directory')
-  .action((copybook: string, dataFiles: string[], opts: { edits: string; defaults?: string; out?: string }) => {
+  .action((copybook: string, dataFiles: string[], opts: {
+    edits?: string;
+    to?: string;
+    map?: string;
+    defaults?: string;
+    out?: string;
+  }) => {
+    if (!!opts.edits === !!opts.to) throw new Error('Provide exactly one of --edits or --to');
+    if (opts.map && !opts.to) throw new Error('--map requires --to');
+
     const text = readFileSync(copybook, 'utf8');
     const oldRoots = parseCopybook(text);
     if (oldRoots.length === 0) throw new Error('No level-01 record found in copybook');
     const oldRoot = oldRoots[0];
 
-    const model = CopybookModel.parse(text);
-    applyEdits(model, opts.edits);
-    model.relayout();
-    const newRoot = model.roots[0];
+    let newRoot: CobolNode;
+    let renames: Map<string, string> | undefined;
+    if (opts.edits) {
+      const model = CopybookModel.parse(text);
+      applyEdits(model, opts.edits);
+      model.relayout();
+      newRoot = model.roots[0];
+      renames = model.renames;
+    } else {
+      newRoot = firstRecord(opts.to!).root;
+      renames = opts.map ? readMapFile(opts.map) : undefined;
+    }
 
     let defaults: Record<string, string> | undefined;
     if (opts.defaults) {
       defaults = JSON.parse(readFileSync(opts.defaults, 'utf8'));
-      const validNames = new Set(findNewFields(oldRoot, newRoot, model.renames));
+      const validNames = new Set(findNewFields(oldRoot, newRoot, renames));
       for (const key of Object.keys(defaults ?? {})) {
         if (!validNames.has(key)) console.error(`Warning: default for '${key}' does not match a new field`);
       }
@@ -198,7 +294,7 @@ program
     let hadFailure = false;
     for (const file of dataFiles) {
       const data = readFileSync(file);
-      const result = migrateBuffer(oldRoot, newRoot, data, { renames: model.renames, defaults });
+      const result = migrateBuffer(oldRoot, newRoot, data, { renames, defaults });
 
       if (result.recordCount === 0) {
         console.error(

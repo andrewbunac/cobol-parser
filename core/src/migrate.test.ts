@@ -14,8 +14,8 @@ import {
   type MigrateWarning,
 } from './migrate';
 
-const sampleCbl = readFileSync(join(__dirname, '../../sampledata/sample.cbl'), 'utf8');
-const sampleDat = readFileSync(join(__dirname, '../../sampledata/sampledata.dat'));
+const sampleCbl = readFileSync(join(__dirname, '../../sampledata/SAMPLE/sample.cbl'), 'utf8');
+const sampleDat = readFileSync(join(__dirname, '../../sampledata/SAMPLE/sampledata.dat'));
 
 describe('CopybookModel.renames', () => {
   it('tracks a rename and collapses chains back to the original', () => {
