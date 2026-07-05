@@ -1,0 +1,8 @@
+.vscode/**
+src/**
+tsconfig.json
+esbuild.js
+**/*.map
+.gitignore
+node_modules/**
+../

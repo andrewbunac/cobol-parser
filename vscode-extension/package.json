@@ -1,0 +1,114 @@
+{
+  "name": "cobol-copybook-toolkit",
+  "displayName": "COBOL Copybook Toolkit",
+  "description": "Parse COBOL copybooks, view field byte positions, and view/edit fixed-width data records.",
+  "version": "0.1.0",
+  "publisher": "cobol-tools",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/andrewbunac/cobol-parser"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Visualization",
+    "Data Science"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "cobol-copybook",
+        "aliases": ["COBOL Copybook", "copybook"],
+        "extensions": [".cpy", ".cpb", ".cbl", ".cob"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "cobolCopybook.showLayout",
+        "title": "COBOL: Show Copybook Layout",
+        "category": "COBOL"
+      },
+      {
+        "command": "cobolCopybook.openDataEditor",
+        "title": "COBOL: Open Data Editor",
+        "category": "COBOL"
+      },
+      {
+        "command": "cobolCopybook.editCopybook",
+        "title": "COBOL: Edit Copybook Layout",
+        "category": "COBOL"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "cobolCopybook.showLayout",
+          "when": "resourceExtname == .cbl || resourceExtname == .cpy || resourceExtname == .cpb || resourceExtname == .cob",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "cobolCopybook.showLayout",
+          "when": "resourceExtname == .cbl || resourceExtname == .cpy || resourceExtname == .cpb || resourceExtname == .cob",
+          "group": "cobol@1"
+        },
+        {
+          "command": "cobolCopybook.openDataEditor",
+          "when": "resourceExtname == .cbl || resourceExtname == .cpy || resourceExtname == .cpb || resourceExtname == .cob",
+          "group": "cobol@2"
+        },
+        {
+          "command": "cobolCopybook.editCopybook",
+          "when": "resourceExtname == .cbl || resourceExtname == .cpy || resourceExtname == .cpb || resourceExtname == .cob",
+          "group": "cobol@3"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "cobolCopybook.showLayout",
+          "when": "resourceExtname == .cbl || resourceExtname == .cpy || resourceExtname == .cpb || resourceExtname == .cob",
+          "group": "cobol@1"
+        },
+        {
+          "command": "cobolCopybook.openDataEditor",
+          "when": "resourceExtname == .cbl || resourceExtname == .cpy || resourceExtname == .cpb || resourceExtname == .cob",
+          "group": "cobol@2"
+        },
+        {
+          "command": "cobolCopybook.editCopybook",
+          "when": "resourceExtname == .cbl || resourceExtname == .cpy || resourceExtname == .cpb || resourceExtname == .cob",
+          "group": "cobol@3"
+        }
+      ]
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "cobolCopybookFields",
+          "name": "Copybook Fields",
+          "when": "cobolCopybook.hasLayout"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "vscode:prepublish": "node esbuild.js --production"
+  },
+  "dependencies": {
+    "@cobol-parser/core": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.23.0"
+  }
+}

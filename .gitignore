@@ -1,0 +1,11 @@
+node_modules/
+core/dist/
+cli/dist/
+vscode-extension/dist/
+vscode-extension/out/
+*.vsix
+*.log
+.DS_Store
+.claude/settings.local.json
+sampledata/Untitled.dat2.dat
+sampledata/sample copy.cbl

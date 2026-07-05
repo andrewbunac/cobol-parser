@@ -1,0 +1,19 @@
+{
+  "name": "cobol-parser-toolkit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "COBOL copybook parser toolkit: shared core, CLI, and VSCode extension",
+  "workspaces": [
+    "core",
+    "cli",
+    "vscode-extension"
+  ],
+  "scripts": {
+    "build": "npm run build -w @cobol-parser/core && npm run build -w @cobol-parser/cli && npm run build -w cobol-copybook-toolkit",
+    "test": "npm test -w @cobol-parser/core",
+    "clean": "rm -rf core/dist cli/dist vscode-extension/dist vscode-extension/out"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.4"
+  }
+}
