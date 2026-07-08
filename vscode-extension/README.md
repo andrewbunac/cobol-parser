@@ -68,6 +68,10 @@ In the editor you can:
 - **◀ Prev / Next ▶** — step through the records in the file.
 - **+ Add record** — append a new sample record.
 - **Randomize record** — fill the current record with random valid values.
+- **⟳ Reload** — re-parse the copybook (including unsaved editor changes) and re-read
+  the data file from disk. Use it when you've changed the copybook source or the data
+  file and the editor is showing stale positions/values. It discards unsaved field
+  edits, so it asks for confirmation first.
 - **Save data file…** — re-encode all records to fixed-width bytes and save.
 
 ### 3. COBOL: Edit Copybook Layout

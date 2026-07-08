@@ -72,6 +72,8 @@ export class DataEditorPanel {
   private parsed: ParsedCopybook;
   private records: RecordValue[] = [];
   private index = 0;
+  /** Data file the records were loaded from; undefined when started from a generated sample. */
+  private dataUri: vscode.Uri | undefined;
 
   static async open(copybookDoc: vscode.TextDocument): Promise<void> {
     let parsed: ParsedCopybook;
@@ -88,11 +90,15 @@ export class DataEditorPanel {
       vscode.ViewColumn.Active,
       { enableScripts: true, retainContextWhenHidden: true },
     );
-    DataEditorPanel.current = new DataEditorPanel(panel, parsed);
+    DataEditorPanel.current = new DataEditorPanel(panel, copybookDoc, parsed);
     await DataEditorPanel.current.promptLoadOrGenerate();
   }
 
-  private constructor(panel: vscode.WebviewPanel, parsed: ParsedCopybook) {
+  private constructor(
+    panel: vscode.WebviewPanel,
+    private copybookDoc: vscode.TextDocument,
+    parsed: ParsedCopybook,
+  ) {
     this.panel = panel;
     this.parsed = parsed;
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
@@ -123,7 +129,15 @@ export class DataEditorPanel {
       this.render();
       return;
     }
-    const bytes = await vscode.workspace.fs.readFile(uris[0]);
+    this.dataUri = uris[0];
+    await this.loadDataFile(uris[0]);
+    this.index = 0;
+    this.render();
+  }
+
+  /** Read a data file from disk and decode it against the current layout. */
+  private async loadDataFile(uri: vscode.Uri): Promise<void> {
+    const bytes = await vscode.workspace.fs.readFile(uri);
     const buf = Buffer.from(bytes);
     const recLen = this.parsed.layout.recordLength;
     const recBufs = splitRecords(buf, recLen);
@@ -137,8 +151,48 @@ export class DataEditorPanel {
     } else {
       this.records = recBufs.map((b) => decodeRecord(this.root, b));
     }
-    this.index = 0;
+  }
+
+  /** Re-parse the copybook (picking up source edits, saved or not) and re-read the
+   *  data file from disk. Discards unsaved field edits, so it asks first. */
+  private async reload(): Promise<void> {
+    const target = this.dataUri
+      ? `re-read ${vscode.workspace.asRelativePath(this.dataUri)}`
+      : 'generate a fresh sample record';
+    const choice = await vscode.window.showWarningMessage(
+      `Reload re-parses the copybook and will ${target}. Unsaved edits in this editor are discarded. Continue?`,
+      { modal: true },
+      'Reload',
+    );
+    if (choice !== 'Reload') return;
+
+    try {
+      // Re-open by URI: returns the live document (with unsaved edits) when it is
+      // still open, or re-reads it from disk when it has been closed.
+      this.copybookDoc = await vscode.workspace.openTextDocument(this.copybookDoc.uri);
+      this.parsed = parseText(this.copybookDoc.getText());
+    } catch (e) {
+      vscode.window.showErrorMessage(`Copybook parse error: ${e instanceof Error ? e.message : e}`);
+      return;
+    }
+
+    if (this.dataUri) {
+      try {
+        await this.loadDataFile(this.dataUri);
+      } catch (e) {
+        vscode.window.showErrorMessage(
+          `Cannot read ${vscode.workspace.asRelativePath(this.dataUri)}: ${e instanceof Error ? e.message : e}`,
+        );
+        return;
+      }
+    } else {
+      this.records = [generateSample(this.root)];
+    }
+    this.index = Math.min(this.index, this.records.length - 1);
     this.render();
+    vscode.window.showInformationMessage(
+      `Reloaded: record length ${this.parsed.layout.recordLength} bytes, ${this.records.length} record(s).`,
+    );
   }
 
   private onMessage(m: any): void {
@@ -161,6 +215,9 @@ export class DataEditorPanel {
         break;
       case 'save':
         void this.save();
+        break;
+      case 'reload':
+        void this.reload();
         break;
     }
   }
@@ -208,6 +265,7 @@ export class DataEditorPanel {
     <button class="secondary" id="next">Next ▶</button>
     <button class="secondary" id="add">+ Add record</button>
     <button id="regen" class="secondary">Randomize record</button>
+    <button id="reload" class="secondary" title="Re-parse the copybook and re-read the data file from disk">⟳ Reload</button>
     <span style="flex:1"></span>
     <button id="save">Save data file…</button>
   </div>
@@ -245,6 +303,7 @@ export class DataEditorPanel {
     document.getElementById('next').onclick = () => vscode.postMessage({type:'select', index: DATA.index+1});
     document.getElementById('add').onclick = () => vscode.postMessage({type:'addRecord'});
     document.getElementById('regen').onclick = () => vscode.postMessage({type:'generate'});
+    document.getElementById('reload').onclick = () => vscode.postMessage({type:'reload'});
     document.getElementById('save').onclick = () => vscode.postMessage({type:'save'});
   </script>
 </body></html>`;
