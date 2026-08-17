@@ -2,7 +2,7 @@
   "name": "cobol-parser-toolkit",
   "version": "0.1.0",
   "private": true,
-  "publisher": "Andrew Bunac",
+  "publisher": "AndrewBunac",
   "description": "COBOL copybook parser toolkit: shared core, CLI, and VSCode extension",
   "workspaces": [
     "core",
